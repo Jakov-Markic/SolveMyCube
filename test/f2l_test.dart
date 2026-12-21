@@ -58,19 +58,22 @@ void main() {
       });
     });
 
-    test('regression: edge parked in BR/BL/FL slot no longer corrupts an already-placed corner', () {
-      // This exact scramble used to leave the DBL corner destroyed by the old
-      // (buggy) BL-slot edge-extraction algorithm, which ran after all 4
-      // corners were already placed.
-      final cube = cubeFromSequence(
-        "B' L2 R' B' D B D2 U F L' R2 R2 B2 D2 R U2 B' U' U2 D D2 U D' L2 B",
-      );
-      if (!cube.checkBottomCross()) solveBottomCross(cube);
+    test(
+      'regression: edge parked in BR/BL/FL slot no longer corrupts an already-placed corner',
+      () {
+        // This exact scramble used to leave the DBL corner destroyed by the old
+        // (buggy) BL-slot edge-extraction algorithm, which ran after all 4
+        // corners were already placed.
+        final cube = cubeFromSequence(
+          "B' L2 R' B' D B D2 U F L' R2 R2 B2 D2 R U2 B' U' U2 D D2 U D' L2 B",
+        );
+        if (!cube.checkBottomCross()) solveBottomCross(cube);
 
-      solveF2L(cube);
+        solveF2L(cube);
 
-      expect(cube.checkF2L(), isTrue);
-    });
+        expect(cube.checkF2L(), isTrue);
+      },
+    );
 
     test('solves F2L across many random scrambles (cross solved first)', () {
       final rng = Random(2);

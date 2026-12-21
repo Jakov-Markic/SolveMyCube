@@ -1,551 +1,199 @@
+// Move names mirror standard cube notation (R2, UPrime, ...).
+// ignore_for_file: constant_identifier_names
 import 'package:flutter/material.dart';
-import '../color_utils.dart';
-import '../cube_face.dart';
+import '../core/color_utils.dart';
+import '../core/cube_face.dart';
 
-export '../cube_face.dart';
+export '../core/cube_face.dart';
 
+/// Every move comes in a group of three: turn, prime, double. [RubiksCube.applyMove]
+/// relies on that order (`index % 3`).
+// dart format off
 enum Move {
-  F, FPrime, F2, f, fPrime, f2,
-  R, RPrime, R2, r, rPrime, r2,
-  U, UPrime, U2, u, uPrime, u2,
-  B, BPrime, B2, b, bPrime, b2,
-  L, LPrime, L2, l, lPrime, l2,
-  D, DPrime, D2, d, dPrime, d2,
+  F, FPrime, F2,   f, fPrime, f2,
+  R, RPrime, R2,   r, rPrime, r2,
+  U, UPrime, U2,   u, uPrime, u2,
+  B, BPrime, B2,   b, bPrime, b2,
+  L, LPrime, L2,   l, lPrime, l2,
+  D, DPrime, D2,   d, dPrime, d2,
   M, MPrime, M2,
-  x, xPrime, x2,
-  y, yPrime, y2,
-  z, zPrime, z2
+  x, xPrime, x2,   y, yPrime, y2,   z, zPrime, z2,
 }
+// dart format on
+
+typedef _FaceGrid = List<List<Color>>;
+
+/// Whole-cube rotations. Entry `i` says where face `Face.values[i]` comes from
+/// after the rotation: the source face and how many clockwise quarter turns it
+/// is rotated by.
+// dart format off
+const Map<Move, List<(Face, int)>> _cubeRotations = {
+  //        F               R               U               B               L               D
+  Move.x:      [(Face.D, 0), (Face.R, 1), (Face.F, 0), (Face.U, 2), (Face.L, 3), (Face.B, 2)],
+  Move.xPrime: [(Face.U, 0), (Face.R, 3), (Face.B, 2), (Face.D, 2), (Face.L, 1), (Face.F, 0)],
+  Move.y:      [(Face.R, 0), (Face.B, 0), (Face.U, 1), (Face.L, 0), (Face.F, 0), (Face.D, 3)],
+  Move.yPrime: [(Face.L, 0), (Face.F, 0), (Face.U, 3), (Face.R, 0), (Face.B, 0), (Face.D, 1)],
+  Move.z:      [(Face.F, 1), (Face.U, 1), (Face.L, 1), (Face.B, 3), (Face.D, 1), (Face.R, 1)],
+  Move.zPrime: [(Face.F, 3), (Face.D, 3), (Face.R, 3), (Face.B, 1), (Face.U, 3), (Face.L, 3)],
+};
+// dart format on
+
+/// Notation token ("R", "R'", "R2", ...) for every [Move].
+final Map<String, Move> _tokens = {
+  for (final m in Move.values) m.name.replaceFirst('Prime', "'"): m,
+};
 
 class RubiksCube {
-  // 3D Grid mapping: [Face][Row][Column]
+  /// Sticker colours, indexed `[face][row][column]`.
   List<List<List<Color>>> grid;
 
   RubiksCube(this.grid);
 
-  RubiksCube clone() {
-    final clonedGrid = List.generate(
-      6,
-      (faceIndex) => List.generate(
-        3,
-        (row) => List.generate(3, (col) => grid[faceIndex][row][col]),
-      ),
-    );
-    return RubiksCube(clonedGrid);
-  }
+  RubiksCube clone() => RubiksCube([
+    for (final face in grid) [for (final row in face) List.of(row)],
+  ]);
 
   Color getCenterColor(Face face) => grid[face.index][1][1];
 
-  /// Parses standard algorithm notation strings and executes them sequentially.
+  /// Parses standard algorithm notation and applies the moves in order.
+  /// Unknown tokens are skipped.
   void executeSequence(String sequence) {
     if (sequence.trim().isEmpty) return;
-    List<String> tokens = sequence.split(RegExp(r'\s+'));
-    for (String token in tokens) {
-      Move? move = _parseToken(token);
+    for (final token in sequence.split(RegExp(r'\s+'))) {
+      final Move? move = _tokens[token];
       if (move != null) applyMove(move);
     }
   }
 
-  Move? _parseToken(String token) {
-    switch (token) {
-      case 'F': return Move.F;
-      case "F'": return Move.FPrime;
-      case 'F2': return Move.F2;
-      case 'f': return Move.f;
-      case "f'": return Move.fPrime;
-      case "f2": return Move.f2;
-
-      case 'R': return Move.R;
-      case "R'": return Move.RPrime;
-      case 'R2': return Move.R2;
-      case 'r': return Move.r;
-      case "r'": return Move.rPrime;
-      case "r2": return Move.r2;
-
-      case 'U': return Move.U;
-      case "U'": return Move.UPrime;
-      case 'U2': return Move.U2;
-      case 'u': return Move.u;
-      case "u'": return Move.uPrime;
-      case "u2": return Move.u2;
-
-      case 'B': return Move.B;
-      case "B'": return Move.BPrime;
-      case 'B2': return Move.B2;
-      case 'b': return Move.b;
-      case "b'": return Move.bPrime;
-      case "b2": return Move.b2;
-
-      case 'L': return Move.L;
-      case "L'": return Move.LPrime;
-      case 'L2': return Move.L2;
-      case 'l': return Move.l;
-      case "l'": return Move.lPrime;
-      case "l2": return Move.l2;
-
-      case 'D': return Move.D;
-      case "D'": return Move.DPrime;
-      case 'D2': return Move.D2;
-      case 'd': return Move.d;
-      case "d'": return Move.dPrime;
-      case "d2": return Move.d2;
-
-      case 'M': return Move.M;
-      case "M'": return Move.MPrime;
-      case 'M2': return Move.M2;
-
-      case 'x': return Move.x;
-      case "x'": return Move.xPrime;
-      case "x2": return Move.x2;
-      case 'y': return Move.y;
-      case "y'": return Move.yPrime;
-      case "y2": return Move.y2;
-      case 'z': return Move.z;
-      case "z'": return Move.zPrime;
-      case "z2": return Move.z2;
-
-      default: return null;
-    }
-  }
-
-  /// Master function handling all moves via Whole-Cube Rotations.
+  /// Applies one move. Every outer turn is a U turn seen from another side
+  /// (conjugated by a whole-cube rotation); wide and slice moves are an outer
+  /// turn plus a rotation.
   void applyMove(Move move) {
-    switch (move) {
-      case Move.U:
-        _rotateFaceClockwise(Face.U);
-        _shiftHorizontalRing(clockwise: true);
-        break;
-      case Move.UPrime:
-        _rotateFaceCounterClockwise(Face.U);
-        _shiftHorizontalRing(clockwise: false);
-        break;
-      case Move.U2:
-        applyMove(Move.U);
-        applyMove(Move.U);
-        break;
+    final Move base = Move.values[move.index - move.index % 3];
+    final bool cw = move.index % 3 == 0;
 
-      case Move.u:
-        applyMove(Move.D);
-        rotateCubeY();
-        break;
-      case Move.uPrime:
-        applyMove(Move.DPrime);
-        rotateCubeYPrime();
-        break;
-      case Move.u2:
-        applyMove(Move.u);
-        applyMove(Move.u);
-        break;
+    if (move.index % 3 == 2) {
+      applyMove(base);
+      applyMove(base);
+      return;
+    }
+    // dart format off
+    switch (base) {
+    case Move.U: _rotateFace(Face.U, cw ? 1 : 3); _shiftTopRing(cw);
+    case Move.D: _rot(Move.x, true); _rot(Move.x, true); _turn(Move.U, cw); _rot(Move.x, true); _rot(Move.x, true);
+    case Move.R: _rot(Move.z, false); _turn(Move.U, cw); _rot(Move.z, true);
+    case Move.L: _rot(Move.z, true);  _turn(Move.U, cw); _rot(Move.z, false);
+    case Move.F: _rot(Move.x, true);  _turn(Move.U, cw); _rot(Move.x, false);
+    case Move.B: _rot(Move.x, false); _turn(Move.U, cw); _rot(Move.x, true);
+    case Move.u: _turn(Move.D, cw); _rot(Move.y, cw);
+    case Move.d: _turn(Move.U, cw); _rot(Move.y, !cw);
+    case Move.r: _turn(Move.L, cw); _rot(Move.x, cw);
+    case Move.l: _turn(Move.R, cw); _rot(Move.x, !cw);
+    case Move.f: _turn(Move.B, cw); _rot(Move.z, cw);
+    case Move.b: _turn(Move.F, cw); _rot(Move.z, !cw); // b = F z' (front layer ends unturned)
+    case Move.M: _turn(Move.L, !cw); _turn(Move.R, cw); _rot(Move.x, !cw);
+    case Move.x || Move.y || Move.z: _rot(base, cw);
+    default: throw StateError('unreachable: $base');
+    }
+    // dart format on
+  }
 
-      case Move.D:
-        rotateCubeX();
-        rotateCubeX();
-        applyMove(Move.U);
-        rotateCubeX();
-        rotateCubeX();
-        break;
-      case Move.DPrime:
-        rotateCubeX();
-        rotateCubeX();
-        applyMove(Move.UPrime);
-        rotateCubeX();
-        rotateCubeX();
-        break;
-      case Move.D2:
-        applyMove(Move.D);
-        applyMove(Move.D);
-        break;
+  void rotateCubeX() => _rot(Move.x, true);
+  void rotateCubeXPrime() => _rot(Move.x, false);
+  void rotateCubeY() => _rot(Move.y, true);
+  void rotateCubeYPrime() => _rot(Move.y, false);
+  void rotateCubeZ() => _rot(Move.z, true);
+  void rotateCubeZPrime() => _rot(Move.z, false);
 
-      case Move.d:
-        applyMove(Move.U);
-      rotateCubeYPrime();
-        break;
-      case Move.dPrime:
-        applyMove(Move.UPrime);
-        rotateCubeY();
-        break;
-      case Move.d2:
-        applyMove(Move.d);
-        applyMove(Move.d);
-        break;
+  /// Applies the clockwise ([cw]) or prime variant of the base move [m].
+  void _turn(Move m, bool cw) => applyMove(Move.values[m.index + (cw ? 0 : 1)]);
 
-      case Move.R:
-        rotateCubeZPrime();
-        applyMove(Move.U);
-        rotateCubeZ();
-        break;
-      case Move.RPrime:
-        rotateCubeZPrime();
-        applyMove(Move.UPrime);
-        rotateCubeZ();
-        break;
-      case Move.R2:
-        applyMove(Move.R);
-        applyMove(Move.R);
-        break;
+  /// Rotates the whole cube around [axis] (`Move.x`, `Move.y` or `Move.z`).
+  void _rot(Move axis, bool cw) {
+    final List<(Face, int)> map = _cubeRotations[Move.values[axis.index + (cw ? 0 : 1)]]!;
+    final List<_FaceGrid> old = List.of(grid);
 
-      case Move.r:
-        applyMove(Move.L);
-        rotateCubeX();
-        break;
-      case Move.rPrime:
-        applyMove(Move.LPrime);
-        rotateCubeXPrime();
-        break;
-      case Move.r2:
-        applyMove(Move.r);
-        applyMove(Move.r);
-        break;
-
-      case Move.L:
-        rotateCubeZ();
-        applyMove(Move.U);
-        rotateCubeZPrime();
-        break;
-      case Move.LPrime:
-        rotateCubeZ();
-        applyMove(Move.UPrime);
-        rotateCubeZPrime();
-        break;
-      case Move.L2:
-        applyMove(Move.L);
-        applyMove(Move.L);
-        break;
-
-      case Move.l:
-        applyMove(Move.R);
-        rotateCubeXPrime();
-        break;
-      case Move.lPrime:
-        applyMove(Move.RPrime);
-        rotateCubeX();
-        break;
-      case Move.l2:
-        applyMove(Move.l);
-        applyMove(Move.l);
-        break;
-
-      case Move.F:
-        rotateCubeX();
-        applyMove(Move.U);
-        rotateCubeXPrime();
-        break;
-      case Move.FPrime:
-        rotateCubeX();
-        applyMove(Move.UPrime);
-        rotateCubeXPrime();
-        break;
-      case Move.F2:
-        applyMove(Move.F);
-        applyMove(Move.F);
-        break;
-
-      case Move.f:
-        applyMove(Move.B);
-        rotateCubeZ();
-        break;
-      case Move.fPrime:
-        applyMove(Move.BPrime);
-        rotateCubeZPrime();
-        break;
-      case Move.f2:
-        applyMove(Move.f);
-        applyMove(Move.f);
-        break;
-
-      case Move.B:
-        rotateCubeXPrime();
-        applyMove(Move.U);
-        rotateCubeX();
-        break;
-      case Move.BPrime:
-        rotateCubeXPrime();
-        applyMove(Move.UPrime);
-        rotateCubeX();
-        break;
-      case Move.B2:
-        applyMove(Move.B);
-        applyMove(Move.B);
-        break;
-
-      case Move.b:
-        applyMove(Move.FPrime);
-        rotateCubeZPrime();
-        break;
-      case Move.bPrime:
-        applyMove(Move.F);
-        rotateCubeZ();
-        break;
-      case Move.b2:
-        applyMove(Move.b);
-        applyMove(Move.b);
-        break;
-
-      case Move.M:
-        applyMove(Move.LPrime);
-        applyMove(Move.R);
-        rotateCubeXPrime();
-        break;
-      case Move.MPrime:
-        applyMove(Move.L);
-        applyMove(Move.RPrime);
-        rotateCubeX();
-        break;
-      case Move.M2:
-        applyMove(Move.M);
-        applyMove(Move.M);
-        break;
-
-      case Move.x:
-        rotateCubeX();
-        break;
-      case Move.xPrime:
-        rotateCubeXPrime();
-        break;
-      case Move.x2:
-        rotateCubeX();
-        rotateCubeX();
-        break;
-      case Move.y:
-      rotateCubeY();
-        break;
-      case Move.yPrime:
-        rotateCubeYPrime();
-        break;
-      case Move.y2:
-      rotateCubeY();
-      rotateCubeY();
-        break;
-      case Move.z:
-        rotateCubeZ();
-        break;
-      case Move.zPrime:
-        rotateCubeZPrime();
-        break;
-      case Move.z2:
-        rotateCubeZ();
-        rotateCubeZ();
-        break;
-
-      default:
-        break;
+    for (int i = 0; i < 6; i++) {
+      grid[i] = _turned(old[map[i].$1.index], map[i].$2);
     }
   }
 
-  void _rotateFaceClockwise(Face face) {
-    int f = face.index;
-    List<List<Color>> temp = List.generate(3, (r) => List.generate(3, (c) => grid[f][r][c]));
+  /// Rotates [face] in place by [quarters] clockwise quarter turns.
+  void _rotateFace(Face face, int quarters) {
+    final _FaceGrid t = _turned(grid[face.index], quarters);
+
     for (int r = 0; r < 3; r++) {
       for (int c = 0; c < 3; c++) {
-        grid[f][c][2 - r] = temp[r][c];
+        grid[face.index][r][c] = t[r][c];
       }
     }
   }
 
-  void _rotateFaceCounterClockwise(Face face) {
-    int f = face.index;
-    List<List<Color>> temp = List.generate(3, (r) => List.generate(3, (c) => grid[f][r][c]));
-    for (int r = 0; r < 3; r++) {
-      for (int c = 0; c < 3; c++) {
-        grid[f][2 - c][r] = temp[r][c];
+  /// Cycles row 0 of the side faces: F <- R <- B <- L <- F when [cw],
+  /// the reverse otherwise.
+  void _shiftTopRing(bool cw) {
+    final List<int> o = (cw ? [Face.F, Face.R, Face.B, Face.L] : [Face.F, Face.L, Face.B, Face.R])
+        .map((f) => f.index)
+        .toList();
+
+    for (int i = 0; i < 3; i++) {
+      final Color first = grid[o[0]][0][i];
+
+      for (int k = 0; k < 3; k++) {
+        grid[o[k]][0][i] = grid[o[k + 1]][0][i];
       }
+      grid[o[3]][0][i] = first;
     }
   }
 
-  /// Shifts the outer row 0 across adjacent side faces (F -> L -> B -> R).
-  void _shiftHorizontalRing({required bool clockwise}) {
-    int f = Face.F.index;
-    int r = Face.R.index;
-    int b = Face.B.index;
-    int l = Face.L.index;
-
-    List<Color> tempF = [grid[f][0][0], grid[f][0][1], grid[f][0][2]];
-
-    if (clockwise) {
-      for (int i = 0; i < 3; i++) { grid[f][0][i] = grid[r][0][i]; }
-      for (int i = 0; i < 3; i++) { grid[r][0][i] = grid[b][0][i]; }
-      for (int i = 0; i < 3; i++) { grid[b][0][i] = grid[l][0][i]; }
-      for (int i = 0; i < 3; i++) { grid[l][0][i] = tempF[i]; }
-    } else {
-      for (int i = 0; i < 3; i++) { grid[f][0][i] = grid[l][0][i]; }
-      for (int i = 0; i < 3; i++) { grid[l][0][i] = grid[b][0][i]; }
-      for (int i = 0; i < 3; i++) { grid[b][0][i] = grid[r][0][i]; }
-      for (int i = 0; i < 3; i++) { grid[r][0][i] = tempF[i]; }
-    }
-  }
-
-  List<List<Color>> _getClonedFace(Face face) {
-    return List.generate(3, (r) => List.generate(3, (c) => grid[face.index][r][c]));
-  }
-
-  List<List<Color>> _get180RotatedFace(List<List<Color>> faceMatrix) {
-    return List.generate(3, (r) => List.generate(3, (c) => faceMatrix[2 - r][2 - c]));
-  }
-
-  List<List<Color>> _getClockwiseRotatedFace(List<List<Color>> faceMatrix) {
-    return List.generate(3, (r) => List.generate(3, (c) => faceMatrix[2 - c][r]));
-  }
-
-  List<List<Color>> _getCounterClockwiseRotatedFace(List<List<Color>> faceMatrix) {
-    return List.generate(3, (r) => List.generate(3, (c) => faceMatrix[c][2 - r]));
-  }
-
-  /// Rotates the entire cube along the X-axis (Rolls forward, Front goes Up).
-  void rotateCubeX() {
-    var oldF = _getClonedFace(Face.F);
-    var oldR = _getClonedFace(Face.R);
-    var oldU = _getClonedFace(Face.U);
-    var oldB = _getClonedFace(Face.B);
-    var oldL = _getClonedFace(Face.L);
-    var oldD = _getClonedFace(Face.D);
-
-    grid[Face.U.index] = oldF;
-    grid[Face.B.index] = _get180RotatedFace(oldU);
-    grid[Face.D.index] = _get180RotatedFace(oldB);
-    grid[Face.F.index] = oldD;
-
-    grid[Face.R.index] = _getClockwiseRotatedFace(oldR);
-    grid[Face.L.index] = _getCounterClockwiseRotatedFace(oldL);
-  }
-
-  /// Rotates the entire cube along the X-axis in reverse (Rolls backward, Front goes Down).
-  void rotateCubeXPrime() {
-    var oldF = _getClonedFace(Face.F);
-    var oldR = _getClonedFace(Face.R);
-    var oldU = _getClonedFace(Face.U);
-    var oldB = _getClonedFace(Face.B);
-    var oldL = _getClonedFace(Face.L);
-    var oldD = _getClonedFace(Face.D);
-
-    grid[Face.D.index] = oldF;
-    grid[Face.B.index] = _get180RotatedFace(oldD);
-    grid[Face.U.index] = _get180RotatedFace(oldB);
-    grid[Face.F.index] = oldU;
-
-    grid[Face.R.index] = _getCounterClockwiseRotatedFace(oldR);
-    grid[Face.L.index] = _getClockwiseRotatedFace(oldL);
-  }
-
-  /// Rotates the entire cube horizontally around the Y-axis (Looking from the top).
-  void rotateCubeY() {
-    _rotateFaceClockwise(Face.U);
-    _rotateFaceCounterClockwise(Face.D);
-
-    var oldF = _getClonedFace(Face.F);
-    var oldR = _getClonedFace(Face.R);
-    var oldB = _getClonedFace(Face.B);
-    var oldL = _getClonedFace(Face.L);
-
-    grid[Face.F.index] = oldR;
-    grid[Face.R.index] = oldB;
-    grid[Face.B.index] = oldL;
-    grid[Face.L.index] = oldF;
-  }
-
-  void rotateCubeYPrime() {
-    _rotateFaceCounterClockwise(Face.U);
-    _rotateFaceClockwise(Face.D);
-
-    var oldF = _getClonedFace(Face.F);
-    var oldR = _getClonedFace(Face.R);
-    var oldB = _getClonedFace(Face.B);
-    var oldL = _getClonedFace(Face.L);
-
-    grid[Face.F.index] = oldL;
-    grid[Face.R.index] = oldF;
-    grid[Face.B.index] = oldR;
-    grid[Face.L.index] = oldB;
-  }
-
-  /// Rotates the entire cube along the Z-axis (Tilts right, Up goes Right).
-  void rotateCubeZ() {
-    var oldF = _getClonedFace(Face.F);
-    var oldR = _getClonedFace(Face.R);
-    var oldU = _getClonedFace(Face.U);
-    var oldB = _getClonedFace(Face.B);
-    var oldL = _getClonedFace(Face.L);
-    var oldD = _getClonedFace(Face.D);
-
-    grid[Face.R.index] = _getClockwiseRotatedFace(oldU);
-    grid[Face.D.index] = _getClockwiseRotatedFace(oldR);
-    grid[Face.L.index] = _getClockwiseRotatedFace(oldD);
-    grid[Face.U.index] = _getClockwiseRotatedFace(oldL);
-
-    grid[Face.F.index] = _getClockwiseRotatedFace(oldF);
-    grid[Face.B.index] = _getCounterClockwiseRotatedFace(oldB);
-  }
-
-  /// Rotates the entire cube along the Z-axis in reverse (Tilts left, Up goes Left).
-  void rotateCubeZPrime() {
-    var oldF = _getClonedFace(Face.F);
-    var oldR = _getClonedFace(Face.R);
-    var oldU = _getClonedFace(Face.U);
-    var oldB = _getClonedFace(Face.B);
-    var oldL = _getClonedFace(Face.L);
-    var oldD = _getClonedFace(Face.D);
-
-    grid[Face.L.index] = _getCounterClockwiseRotatedFace(oldU);
-    grid[Face.D.index] = _getCounterClockwiseRotatedFace(oldL);
-    grid[Face.R.index] = _getCounterClockwiseRotatedFace(oldD);
-    grid[Face.U.index] = _getCounterClockwiseRotatedFace(oldR);
-
-    grid[Face.F.index] = _getCounterClockwiseRotatedFace(oldF);
-    grid[Face.B.index] = _getClockwiseRotatedFace(oldB);
-  }
+  /// A copy of [m] rotated by [quarters] clockwise quarter turns.
+  static _FaceGrid _turned(_FaceGrid m, int quarters) => List.generate(
+    3,
+    (r) => List.generate(
+      3,
+      (c) => switch (quarters & 3) {
+        0 => m[r][c],
+        1 => m[2 - c][r],
+        2 => m[2 - r][2 - c],
+        _ => m[c][2 - r],
+      },
+    ),
+  );
 }
 
-bool matchEdge(
-  RubiksCube cube,
-  Face f1,
-  int r1,
-  int c1,
-  Face f2,
-  int r2,
-  int c2,
-  Color target1,
-  Color target2,
-) {
-  Color clr1 = cube.grid[f1.index][r1][c1];
-  Color clr2 = cube.grid[f2.index][r2][c2];
+/// True when the edge stickers (f1,r1,c1) and (f2,r2,c2) show
+/// [target1] and [target2] in either order.
+// dart format off
+bool matchEdge(RubiksCube cube, Face f1, int r1, int c1, Face f2, int r2, int c2,
+    Color target1, Color target2) {
+  // dart format on
+  final Color a = cube.grid[f1.index][r1][c1];
+  final Color b = cube.grid[f2.index][r2][c2];
+  bool eq(Color p, Color q) => ColorUtils.areColorsEqual(p, q);
 
-  return (ColorUtils.areColorsEqual(clr1, target1) && ColorUtils.areColorsEqual(clr2, target2)) ||
-      (ColorUtils.areColorsEqual(clr1, target2) && ColorUtils.areColorsEqual(clr2, target1));
+  return (eq(a, target1) && eq(b, target2)) || (eq(a, target2) && eq(b, target1));
 }
 
-bool matchCorner(
-  RubiksCube cube,
-  Face f1,
-  int r1,
-  int c1,
-  Face f2,
-  int r2,
-  int c2,
-  Face f3,
-  int r3,
-  int c3,
-  Color t1,
-  Color t2,
-  Color t3,
-) {
-  List<Color> currentColors = [
+/// True when the three corner stickers show [t1], [t2] and [t3] in any order.
+// dart format off
+bool matchCorner(RubiksCube cube, Face f1, int r1, int c1, Face f2, int r2, int c2,
+    Face f3, int r3, int c3, Color t1, Color t2, Color t3) {
+  // dart format on
+  final List<Color> targets = [t1, t2, t3];
+  final List<bool> found = [false, false, false];
+
+  for (final color in [
     cube.grid[f1.index][r1][c1],
     cube.grid[f2.index][r2][c2],
     cube.grid[f3.index][r3][c3],
-  ];
-
-  bool found1 = false;
-  bool found2 = false;
-  bool found3 = false;
-
-  for (var color in currentColors) {
-    if (ColorUtils.areColorsEqual(color, t1) && !found1) {
-      found1 = true;
-    } else if (ColorUtils.areColorsEqual(color, t2) && !found2) {
-      found2 = true;
-    } else if (ColorUtils.areColorsEqual(color, t3) && !found3) {
-      found3 = true;
+  ]) {
+    // Each sticker claims the first matching target that is still free.
+    for (int t = 0; t < 3; t++) {
+      if (!found[t] && ColorUtils.areColorsEqual(color, targets[t])) {
+        found[t] = true;
+        break;
+      }
     }
   }
-
-  return found1 && found2 && found3;
+  return found.every((f) => f);
 }
