@@ -14,7 +14,10 @@ void main() {
     expect(outcome, isA<SolveSuccess>());
     final success = outcome as SolveSuccess;
     expect(state.applyAlgorithm(success.moves.join(' ')).isSolved, isTrue);
-    expect(success.stages.map((s) => s.name), containsAll(['F2L', 'PLL']));
+    final names = success.stages.map((s) => s.name).toList();
+    expect(names.first, 'Cross');
+    expect(names.where((n) => n.startsWith('F2L ')), isNotEmpty);
+    expect(names.last, startsWith('PLL'));
     expect(success.stages.last.end, success.moves.length);
   });
 
@@ -34,6 +37,15 @@ void main() {
     expect(failure.message, contains('twisted'));
   });
 
+  test('every built-in solver solves the same scramble through the worker', () async {
+    final state = CubeState.solved().applyAlgorithm("F R' U2 L B' D2 R F2 U' L2 B");
+    for (final id in SolveService.defaultSolvers.keys) {
+      final outcome = await service.solve(state, id);
+      expect(outcome, isA<SolveSuccess>(), reason: id);
+      expect(state.applyAlgorithm((outcome as SolveSuccess).moves.join(' ')).isSolved, isTrue);
+    }
+  });
+
   test('a solver that never finishes times out and is reported', () async {
     const fast = SolveService(
       timeout: Duration(milliseconds: 300),
@@ -44,6 +56,10 @@ void main() {
 
     expect(outcome, isA<SolveFailure>());
     expect((outcome as SolveFailure).reason, SolveFailureReason.timeout);
+
+    // The worker was replaced, so the next solve still works.
+    final after = await service.solve(CubeState.solved().applyAlgorithm('R'), 'kociemba');
+    expect(after, isA<SolveSuccess>());
   });
 }
 

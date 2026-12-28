@@ -1,10 +1,9 @@
-/// Barrel library exposing every cube-solving algorithm behind a single
-/// import, like a barrel file. A page that needs to run a
-/// solver should `import '../algorithms/algorithms.dart';` instead of
-/// importing each algorithm file individually.
+/// Barrel library for the 3×3 solvers. The search-based solvers
+/// (`kociemba/`, `thistlethwaite/`, `methods/`, `search/`) are pure Dart:
+/// they must not import Flutter, so they run in isolates and in `tool/`.
 library;
 
-export 'rubik_cube.dart';
 export 'cfop/cfop.dart';
-export 'kociemba/kociemba.dart';
-export 'thistlethwaite/thistlethwaite.dart' hide KociembaConstants;
+export 'kociemba/kociemba_solver.dart';
+export 'rubik_cube.dart';
+export 'thistlethwaite/thistlethwaite_solver.dart';

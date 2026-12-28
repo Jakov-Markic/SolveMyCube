@@ -2,12 +2,12 @@ import 'dart:math';
 
 import 'package:cube_core/cube_core.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:solve_my_cube/algorithms/cfop/cfop_solver.dart';
+import 'package:solve_my_cube/algorithms/cfop/beginner_solver.dart';
 
 import '../test_helpers.dart';
 
 void main() {
-  const solver = CfopSolver();
+  const solver = BeginnerSolver();
 
   test('solves 300 seeded scrambles, checked by replaying on CubeState', () {
     final rng = Random(31);

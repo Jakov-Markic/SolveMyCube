@@ -7,13 +7,14 @@ import 'f2l.dart';
 import 'oll.dart';
 import 'pll.dart';
 
-/// The beginner-style CFOP solver behind the `cube_core` [Solver] interface,
-/// reporting where each stage starts so the UI can group steps.
-class CfopSolver implements Solver {
-  const CfopSolver();
+/// The original layer-by-layer solver (bottom cross, corners, middle edges,
+/// then the last layer), behind the `cube_core` [Solver] interface. Long
+/// solutions but simple steps. Real CFOP is `methods/cfop_solver.dart`.
+class BeginnerSolver implements Solver {
+  const BeginnerSolver();
 
   @override
-  String get id => 'cfop';
+  String get id => 'beginner';
 
   @override
   SolveResult solve(CubeState state) {

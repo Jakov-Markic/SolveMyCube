@@ -38,14 +38,18 @@ void main() {
       expect((await _repo({'theme_mode': 'system'})).load().themeMode, ThemeMode.system);
     });
 
-    test('upper-case CFOP and unavailable solvers become cfop', () async {
+    test('old upper-case names load, unknown names become cfop', () async {
       expect((await _repo({'algorithm': 'CFOP'})).load().solver, SolverChoice.cfop);
-      expect((await _repo({'algorithm': 'Thistlethwaite'})).load().solver, SolverChoice.cfop);
-      expect((await _repo({'algorithm': 'Kociemba'})).load().solver, SolverChoice.cfop);
+      expect(
+        (await _repo({'algorithm': 'Thistlethwaite'})).load().solver,
+        SolverChoice.thistlethwaite,
+      );
+      expect((await _repo({'algorithm': 'Kociemba'})).load().solver, SolverChoice.kociemba);
+      expect((await _repo({'algorithm': 'Roux'})).load().solver, SolverChoice.cfop);
     });
   });
 
-  test('controller notifies and persists, and ignores unavailable solvers', () async {
+  test('controller notifies and persists every change', () async {
     final repo = InMemorySettingsRepository();
     final controller = SettingsController(repo);
     var notified = 0;
@@ -54,8 +58,8 @@ void main() {
     await controller.setThemeMode(ThemeMode.light);
     await controller.setSolver(SolverChoice.kociemba);
 
-    expect(notified, 1);
+    expect(notified, 2);
     expect(repo.load().themeMode, ThemeMode.light);
-    expect(repo.load().solver, SolverChoice.cfop);
+    expect(repo.load().solver, SolverChoice.kociemba);
   });
 }

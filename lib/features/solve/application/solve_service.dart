@@ -3,7 +3,11 @@ import 'dart:isolate';
 
 import 'package:cube_core/cube_core.dart';
 
-import '../../../algorithms/cfop/cfop_solver.dart';
+import '../../../algorithms/cfop/beginner_solver.dart';
+import '../../../algorithms/kociemba/kociemba_solver.dart';
+import '../../../algorithms/methods/cfop_solver.dart';
+import '../../../algorithms/methods/zz_solver.dart';
+import '../../../algorithms/thistlethwaite/thistlethwaite_solver.dart';
 import '../../../core/app_error.dart';
 
 /// Result of [SolveService.solve]. Expected failures (invalid cube,
@@ -60,16 +64,27 @@ class SolveFailure extends SolveOutcome {
 
 /// Validates a cube, runs a [Solver] off the UI isolate with a timeout, and
 /// replays the answer to check it really solves the cube.
+///
+/// Solvers run in one long-lived worker isolate, so lookup tables that a
+/// solver builds on first use (Kociemba, Thistlethwaite, CFOP, ZZ) are built
+/// once per app run, not once per solve. A solve that times out kills the
+/// worker; the next solve starts a fresh one.
 class SolveService {
   const SolveService({this.timeout = const Duration(seconds: 20), this.solvers = defaultSolvers});
 
   final Duration timeout;
 
-  /// Solvers by id. Each is sent to a fresh isolate, so it must not hold
+  /// Solvers by id. Each is sent to the worker isolate, so it must not hold
   /// unsendable state.
   final Map<String, Solver> solvers;
 
-  static const Map<String, Solver> defaultSolvers = {'cfop': CfopSolver()};
+  static const Map<String, Solver> defaultSolvers = {
+    'beginner': BeginnerSolver(),
+    'cfop': CfopSolver(),
+    'zz': ZzSolver(),
+    'kociemba': KociembaSolver(),
+    'thistlethwaite': ThistlethwaiteSolver(),
+  };
 
   /// Solves [state] with the solver [solverId] (unknown ids use CFOP).
   Future<SolveOutcome> solve(CubeState state, String solverId) async {
@@ -81,12 +96,12 @@ class SolveService {
     final solver = solvers[solverId.toLowerCase()] ?? const CfopSolver();
     final SolveResult result;
     try {
-      result = await _runInIsolate(solver, state);
+      result = await _SolverWorker.instance.run(solver, state, timeout);
     } on TimeoutException {
       return SolveFailure(solverId, SolveFailureReason.timeout);
     } on Object {
       // Any solver crash on a cube that passed validation is still reported
-      // to the user as "check the stickers"; the solver isolate is gone.
+      // to the user as "check the stickers".
       return SolveFailure(solverId, SolveFailureReason.invalidCube);
     }
 
@@ -96,25 +111,16 @@ class SolveService {
     return SolveSuccess(result);
   }
 
-  /// Runs [solver] in a fresh isolate that is killed if it exceeds [timeout]
-  /// (`Isolate.run` cannot be cancelled, so a stuck search would leak).
-  Future<SolveResult> _runInIsolate(Solver solver, CubeState state) async {
-    final port = ReceivePort();
-    final isolate = await Isolate.spawn(
-      _solveEntryPoint,
-      (port.sendPort, solver, state),
-      onError: port.sendPort,
-      onExit: port.sendPort,
-      errorsAreFatal: true,
-    );
+  /// Builds [solverId]'s tables in the worker ahead of time (about 1–2 s on
+  /// a desktop CPU, more on a phone), so the first real solve is quick.
+  /// Errors are ignored: a real solve reports them.
+  Future<void> warmUp(String solverId) async {
+    final solver = solvers[solverId.toLowerCase()];
+    if (solver == null) return;
     try {
-      final message = await port.first.timeout(timeout);
-      if (message is SolveResult) return message;
-      // An error list from onError, or null from onExit without a result.
-      throw StateError('Solver failed: $message');
-    } finally {
-      isolate.kill(priority: Isolate.immediate);
-      port.close();
+      await _SolverWorker.instance.run(solver, CubeState.solved().applyAlgorithm('R U'), timeout);
+    } on Object {
+      // Ignored on purpose.
     }
   }
 
@@ -127,7 +133,89 @@ class SolveService {
   }
 }
 
-void _solveEntryPoint((SendPort, Solver, CubeState) args) {
-  final (sendPort, solver, state) = args;
-  sendPort.send(solver.solve(state));
+/// The long-lived solver isolate. Jobs run one at a time, in order.
+class _SolverWorker {
+  _SolverWorker._();
+
+  static final _SolverWorker instance = _SolverWorker._();
+
+  Isolate? _isolate;
+  SendPort? _jobs;
+  ReceivePort? _exitPort;
+
+  /// Completes when the current isolate dies (crash or kill).
+  Completer<void> _died = Completer<void>();
+  Future<void> _queue = Future.value();
+
+  Future<SolveResult> run(Solver solver, CubeState state, Duration timeout) {
+    final job = _queue.then((_) => _run(solver, state, timeout));
+    _queue = job.then((_) {}, onError: (_) {});
+    return job;
+  }
+
+  Future<SolveResult> _run(Solver solver, CubeState state, Duration timeout) async {
+    final jobs = await _start();
+    final reply = ReceivePort();
+    try {
+      jobs.send((reply.sendPort, solver, state));
+      final message = await Future.any<Object?>([
+        reply.first,
+        _died.future.then((_) => null),
+      ]).timeout(timeout);
+      if (message is SolveResult) return message;
+      if (message == null) _stop();
+      throw StateError('Solver failed: $message');
+    } on TimeoutException {
+      _stop(); // a stuck search can't be interrupted, so drop the isolate
+      rethrow;
+    } finally {
+      reply.close();
+    }
+  }
+
+  Future<SendPort> _start() async {
+    final existing = _jobs;
+    if (existing != null) return existing;
+    final ready = ReceivePort();
+    final exitPort = ReceivePort();
+    final died = Completer<void>();
+    exitPort.listen((_) {
+      if (!died.isCompleted) died.complete();
+    });
+    _exitPort = exitPort;
+    _died = died;
+    _isolate = await Isolate.spawn(
+      _workerMain,
+      ready.sendPort,
+      onExit: exitPort.sendPort,
+      onError: exitPort.sendPort,
+      errorsAreFatal: true,
+    );
+    final jobs = await ready.first as SendPort;
+    ready.close();
+    return _jobs = jobs;
+  }
+
+  void _stop() {
+    _isolate?.kill(priority: Isolate.immediate);
+    _exitPort?.close();
+    if (!_died.isCompleted) _died.complete();
+    _isolate = null;
+    _jobs = null;
+    _exitPort = null;
+  }
+}
+
+void _workerMain(SendPort ready) {
+  final jobs = ReceivePort();
+  ready.send(jobs.sendPort);
+  jobs.listen((message) {
+    final (SendPort reply, Solver solver, CubeState state) =
+        message as (SendPort, Solver, CubeState);
+    try {
+      reply.send(solver.solve(state));
+    } on Object catch (error) {
+      reply.send('$error');
+    }
+  });
 }

@@ -1,19 +1,37 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Solvers the user can choose in Settings.
+/// Solvers the user can choose in Settings. The order is the order shown.
 enum SolverChoice {
   cfop(
     'cfop',
     'CFOP',
     'CFOP · learn the method',
-    'Cross → F2L → OLL → PLL. Easy to follow, more moves.',
+    'Cross → 4 F2L pairs → OLL → PLL, like speedcubers. About 55–60 moves.',
+  ),
+  zz(
+    'zz',
+    'ZZ',
+    'ZZ · edges first',
+    'EOLine → left and right blocks with R, U, L → last layer. About 50 moves.',
+  ),
+  beginner(
+    'beginner',
+    'Beginner',
+    'Beginner · layer by layer',
+    'Bottom cross, corners, middle edges, then the top. Simple steps, many moves.',
   ),
   kociemba(
     'kociemba',
     'Kociemba',
     'Shortest · Kociemba',
     'About 20 moves. Best when you just want it solved.',
+  ),
+  thistlethwaite(
+    'thistlethwaite',
+    'Thistlethwaite',
+    'Thistlethwaite · 4 phases',
+    'About 31 moves in 4 phases, each with fewer kinds of turns.',
   );
 
   const SolverChoice(this.id, this.shortName, this.title, this.subtitle);
@@ -26,8 +44,9 @@ enum SolverChoice {
   final String title;
   final String subtitle;
 
-  /// Kociemba is not usable yet (roadmap P1-5), so it is shown as "Soon".
-  bool get isAvailable => this == cfop;
+  /// Every solver works now; kept so the Settings list can still show
+  /// future solvers as "soon".
+  bool get isAvailable => true;
 
   /// Reads a stored value; also accepts the old upper-case names (`CFOP`).
   static SolverChoice parse(String? value) {
