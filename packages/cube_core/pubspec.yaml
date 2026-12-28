@@ -1,0 +1,11 @@
+name: cube_core
+description: Pure-Dart Rubik's cube model, moves, notation and validation for SolveMyCube. No Flutter imports.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.11.5
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

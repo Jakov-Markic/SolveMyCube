@@ -1,5 +1,5 @@
 /// Barrel library exposing every cube-solving algorithm behind a single
-/// import, mirroring `pages/library.dart`. A page that needs to run a
+/// import, like a barrel file. A page that needs to run a
 /// solver should `import '../algorithms/algorithms.dart';` instead of
 /// importing each algorithm file individually.
 library;

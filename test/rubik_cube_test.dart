@@ -65,8 +65,16 @@ void main() {
       expect(combo.grid[Face.U.index], rotated.grid[Face.U.index]);
       expect(combo.grid[Face.D.index], rotated.grid[Face.D.index]);
       for (final face in [Face.F, Face.R, Face.B, Face.L]) {
-        expect(combo.grid[face.index][0], rotated.grid[face.index][0], reason: '${face.name} top row');
-        expect(combo.grid[face.index][2], rotated.grid[face.index][2], reason: '${face.name} bottom row');
+        expect(
+          combo.grid[face.index][0],
+          rotated.grid[face.index][0],
+          reason: '${face.name} top row',
+        );
+        expect(
+          combo.grid[face.index][2],
+          rotated.grid[face.index][2],
+          reason: '${face.name} bottom row',
+        );
       }
     });
   });
@@ -77,7 +85,10 @@ List<List<List<Color>>> _createDistinctCube() {
     6,
     (index) => List.generate(
       3,
-      (row) => List.generate(3, (col) => Color(0xFF000000 + (index * 0x010101) + (row * 0x000100) + col)),
+      (row) => List.generate(
+        3,
+        (col) => Color(0xFF000000 + (index * 0x010101) + (row * 0x000100) + col),
+      ),
     ),
   );
 }

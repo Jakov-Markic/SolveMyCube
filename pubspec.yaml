@@ -1,5 +1,5 @@
 name: solve_my_cube
-description: "A new Flutter project."
+description: "Scan a Rubik's cube with the camera, solve it, and follow every turn in 3D."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -8,23 +8,19 @@ environment:
 
 dependencies:
   camera: ^0.12.0+1
+  cube_core:
+    path: packages/cube_core
   image: ^4.8.0
   permission_handler: ^12.0.3
   flutter:
     sdk: flutter
-  path: ^1.9.1
-  path_provider: ^2.1.5
   shared_preferences: ^2.5.5
-  ffi: ^2.2.0
   tflite_flutter: ^0.12.1
-  three_js: ^0.3.0
-  three_js_controls: ^0.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  ffigen: ^15.0.0
 
 flutter:
   uses-material-design: true

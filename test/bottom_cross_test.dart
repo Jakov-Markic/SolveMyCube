@@ -36,33 +36,38 @@ void main() {
 
         solveBottomCross(cube);
 
-        expect(cube.checkBottomCross(), isTrue, reason: 'scramble "$scramble" should still solve the cross');
+        expect(
+          cube.checkBottomCross(),
+          isTrue,
+          reason: 'scramble "$scramble" should still solve the cross',
+        );
       }
     });
 
     test('regression: edge parked in the BR/BL middle slot is detected and solved', () {
       // This exact scramble left the DR-color edge sitting in the BR slot,
       // which the old (buggy) column indices never matched, corrupting the cross.
-      final cube = cubeFromSequence(
-        "U R' L U2 F' U' L' D' L U L B2 L2 F2 D L2 U' R2 F R2 D2 F U",
-      );
+      final cube = cubeFromSequence("U R' L U2 F' U' L' D' L U L B2 L2 F2 D L2 U' R2 F R2 D2 F U");
 
       solveBottomCross(cube);
 
       expect(cube.checkBottomCross(), isTrue);
     });
 
-    test('regression: aligning from UR/UL top-layer positions routes to the correct front slot', () {
-      // This exact scramble required aligning a piece sitting at UR, which the
-      // old (buggy) alignTop directions sent to UB instead of UF.
-      final cube = cubeFromSequence(
-        "F' L F' D' L' D L D L L' L2 L' R2 B' R2 F F2 D2 R' F2 R' U U2 U' U2",
-      );
+    test(
+      'regression: aligning from UR/UL top-layer positions routes to the correct front slot',
+      () {
+        // This exact scramble required aligning a piece sitting at UR, which the
+        // old (buggy) alignTop directions sent to UB instead of UF.
+        final cube = cubeFromSequence(
+          "F' L F' D' L' D L D L L' L2 L' R2 B' R2 F F2 D2 R' F2 R' U U2 U' U2",
+        );
 
-      solveBottomCross(cube);
+        solveBottomCross(cube);
 
-      expect(cube.checkBottomCross(), isTrue);
-    });
+        expect(cube.checkBottomCross(), isTrue);
+      },
+    );
 
     test('solves the cross across many random scrambles', () {
       final rng = Random(1);

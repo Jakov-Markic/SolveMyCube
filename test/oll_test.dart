@@ -25,11 +25,7 @@ void main() {
       // must always be "1". A "0" there means the signature was transcribed
       // wrong (this caught case 19's original entry).
       for (final signature in standardOLLAlgorithms.keys) {
-        expect(
-          signature[4],
-          '1',
-          reason: 'signature "$signature" has an invalid U-center reading',
-        );
+        expect(signature[4], '1', reason: 'signature "$signature" has an invalid U-center reading');
       }
     });
 
@@ -59,25 +55,25 @@ void main() {
 
     test('orients the last layer once F2L is solved, across many random scrambles', () {
       final rng = Random(3);
-      int solvedCases = 0;
       for (int i = 0; i < 150; i++) {
         final cube = RubiksCube(createSolvedCube());
         cube.executeSequence(randomScramble(rng));
 
         if (!cube.checkBottomCross()) solveBottomCross(cube);
-        if (!cube.checkBottomCross()) continue;
+        expect(cube.checkBottomCross(), isTrue, reason: 'iteration $i cross');
         if (!cube.checkF2L()) solveF2L(cube);
-        if (!cube.checkF2L()) continue;
+        expect(cube.checkF2L(), isTrue, reason: 'iteration $i F2L');
 
-        solvedCases++;
         if (!cube.checkOLL()) {
           solveOLL(cube);
         }
 
-        expect(cube.checkOLL(), isTrue, reason: 'iteration $i should end with the top face oriented');
+        expect(
+          cube.checkOLL(),
+          isTrue,
+          reason: 'iteration $i should end with the top face oriented',
+        );
       }
-
-      expect(solvedCases, greaterThan(100));
     });
   });
 }
