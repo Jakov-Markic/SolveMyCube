@@ -16,6 +16,7 @@ jobs:
           flutter-version: 3.41.9
           cache: true
       - run: flutter pub get
+      - run: cd packages/cube_core && dart pub get
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
